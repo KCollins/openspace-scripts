@@ -1,13 +1,49 @@
-<html>
+<!DOCTYPE html>
+<html lang="en">
   <head>
-    <meta charset="utf8">
+    <meta charset="utf-8" />
     <title>Space Weather</title>
-    <script src="./openspace-api.js"></script>
-    <script src="./script.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/openspace-api-js@latest/dist/openspace-api.js"></script>
   </head>
-  <body style="background-color: #141414;">
-    <script type="text/javascript">
-      connectAndRedirect('localhost');
+  <body style="background-color: #141414; color: #cccccc; font-family: sans-serif;">
+    <p id="status">Connecting to OpenSpace...</p>
+
+    <script>
+      async function connectAndRedirect(host = 'localhost', port = 4682) {
+        const statusEl = document.getElementById('status');
+        const api = window.openspaceApi(host, port);
+
+        api.onDisconnect(() => {
+          console.log('Disconnected from OpenSpace');
+          statusEl.textContent = 'Disconnected from OpenSpace.';
+        });
+
+        api.onConnect(async () => {
+          try {
+            const openspace = await api.library();
+            statusEl.textContent = 'Fetching simulation date...';
+
+            // In API 1.0.0 (OpenSpace 0.22+), Lua values return directly without [1]
+            const j2000 = await openspace.time.currentTime();
+            const isoDate = await openspace.time.convertTime(j2000);
+            // Note: `await openspace.time.UTC()` can also be used directly here
+
+            const yyyy = isoDate.substring(0, 4);
+            const mm = isoDate.substring(5, 7);
+            const dd = isoDate.substring(8, 10);
+
+            const url = `https://spaceweather.com/archive.php?view=1&day=${dd}&month=${mm}&year=${yyyy}`;
+            window.location.replace(url);
+          } catch (err) {
+            console.error('Failed to retrieve OpenSpace simulation time:', err);
+            statusEl.textContent = 'Error loading OpenSpace time. Check console for details.';
+          }
+        });
+
+        api.connect();
+      }
+
+      connectAndRedirect('localhost', 4682);
     </script>
   </body>
 </html>
